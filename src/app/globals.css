@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #fafafa;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f4f4f8;
+  --ink-primary: #111111;
+  --ink-secondary: #777777;
+  --ink-tertiary: #52525b;
+  --border-hairline: #e8e8ef;
+  --border-strong: #d4d4e0;
+  --accent-lavender: #c9a8ff;
+  --accent-pink: #dda8f5;
+  --accent-violet: #a99af7;
+  --accent-soft: #e9ddfb;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+  }
+
+  body {
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', system-ui, sans-serif;
+    letter-spacing: -0.025em;
+  }
+
+  code, pre, .font-mono {
+    font-family: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-violet);
+    outline-offset: 2px;
+  }
+}
+
+/* Studio card crisp white surface (zero backdrop-filter blur overhead over WebGL canvas) */
+.studio-card {
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--border-hairline);
+  box-shadow: 0 1px 2px rgba(17, 17, 17, 0.03), 0 14px 34px -20px rgba(90, 68, 156, 0.14);
+}
+
+.studio-card-hover {
+  transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease;
+}
+.studio-card-hover:hover {
+  border-color: #d7cef8;
+  box-shadow: 0 2px 6px rgba(17, 17, 17, 0.04), 0 18px 36px -20px rgba(169, 154, 247, 0.25);
+}
+
+/* Selective hero subtle highlight blending smoothly into global 3D glass ribbon layer */
+.hero-ambient {
+  background:
+    radial-gradient(ellipse 68% 54% at 68% 42%, rgba(201, 168, 255, 0.16), transparent 72%),
+    radial-gradient(ellipse 52% 46% at 82% 58%, rgba(221, 168, 245, 0.14), transparent 70%);
+}
+
+.ambient-cloud-a,
+.ambient-cloud-b {
+  pointer-events: none;
+}
+
+/* Print stylesheet for clean PDF / Print export of Project Brief */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #111111 !important;
+  }
+  .print-brief-surface {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
