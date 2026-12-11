@@ -24,10 +24,68 @@ export default async function ProjectOverviewPage({
   const { id } = await params;
   const { user, backendMode, aiMode, view } = await loadDeveloperProject(id);
   const latest = view.versions[view.versions.length - 1] ?? null;
+  const briefApproved = view.brief?.status === 'approved';
+  const hasPublishedOrAnswered = view.questions.some((q) => q.status !== 'draft');
+
+  const workflowSteps = [
+    {
+      num: '1',
+      title: 'Client Request',
+      sub: view.originalRequest ? 'Captured' : 'Missing',
+      href: `/dashboard/projects/${view.project.id}`,
+      done: Boolean(view.originalRequest),
+    },
+    {
+      num: '2',
+      title: 'Analyze & Brief',
+      sub: latest ? `v${latest.version} ready` : 'Not run yet',
+      href: `/dashboard/projects/${view.project.id}/requirements`,
+      done: Boolean(latest),
+    },
+    {
+      num: '3',
+      title: 'Client Q&A',
+      sub: `${view.openQuestions} open`,
+      href: `/dashboard/projects/${view.project.id}/collaboration`,
+      done: hasPublishedOrAnswered && view.openQuestions === 0,
+    },
+    {
+      num: '4',
+      title: 'Deliver Tasks',
+      sub: briefApproved ? `${view.progress}% done` : 'Awaiting sign-off',
+      href: `/dashboard/projects/${view.project.id}/tasks`,
+      done: view.totalTasks > 0 && view.completedTasks === view.totalTasks,
+    },
+  ];
 
   return (
     <AppShell user={user} backendMode={backendMode} aiMode={aiMode}>
       <ProjectHeader view={view} />
+
+      {/* 4-Step Developer Workflow Guide */}
+      <div className="mb-6 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+        {workflowSteps.map((s) => (
+          <Link
+            key={s.num}
+            href={s.href}
+            className="studio-card studio-card-hover flex items-center gap-3 rounded-2xl p-3.5"
+          >
+            <span
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
+                s.done
+                  ? 'bg-[#15803D] text-white'
+                  : 'bg-[#F0EFF6] text-[#4B3984]'
+              }`}
+            >
+              {s.done ? '✓' : s.num}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-xs font-bold text-[#111111]">{s.title}</p>
+              <p className="truncate text-[11px] text-[#777777]">{s.sub}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">

@@ -56,20 +56,11 @@ export function AppShell({
 
   return (
     <div className="min-h-screen bg-transparent">
-      {/* Honest mode banner when running without Supabase or Anthropic keys */}
+      {/* Compact non-intrusive mode indicator */}
       {(backendMode === 'local_sandbox' || aiMode === 'local_scanner') && (
-        <div className="no-print border-b border-[#E5DDF9] bg-[#F7F3FE] px-4 py-1.5 text-center text-[11.5px] text-[#4B3984]">
-          {backendMode === 'local_sandbox' ? (
-            <span>
-              <strong>Local Sandbox Mode</strong> (server file persistence in{' '}
-              <code className="font-mono">data/</code>) ·{' '}
-            </span>
-          ) : null}
-          <span>
-            {aiMode === 'local_scanner'
-              ? 'Deterministic Local Scanner active (add ANTHROPIC_API_KEY in .env.local for Claude AI)'
-              : 'Claude AI + Verified Quote Engine active'}
-          </span>
+        <div className="no-print border-b border-[#EFEAFD] bg-[#FAF8FF] px-4 py-1 text-center text-[11px] text-[#5C469C]">
+          {backendMode === 'local_sandbox' ? 'Local Sandbox' : 'Cloud'}
+          {aiMode === 'local_scanner' ? ' · Local Scanner active' : ' · Claude AI active'}
         </div>
       )}
 

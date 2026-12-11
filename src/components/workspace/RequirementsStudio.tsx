@@ -69,13 +69,44 @@ export function RequirementsStudio({ initialView }: { initialView: DeveloperProj
   const [customQ, setCustomQ] = useState('');
   const [customPriority, setCustomPriority] = useState<'high' | 'medium' | 'low'>('high');
 
+  // Inline quote highlight state
+  const [highlightedQuote, setHighlightedQuote] = useState<{
+    text: string;
+    tone: 'confirmed' | 'unclear';
+  } | null>(null);
+
+  function renderHighlightedRequest(sourceText: string) {
+    if (!highlightedQuote || !highlightedQuote.text.trim()) {
+      return sourceText;
+    }
+    const q = highlightedQuote.text.trim();
+    const idx = sourceText.toLowerCase().indexOf(q.toLowerCase());
+    if (idx === -1) return sourceText;
+    const before = sourceText.slice(0, idx);
+    const match = sourceText.slice(idx, idx + q.length);
+    const after = sourceText.slice(idx + q.length);
+    const markClass =
+      highlightedQuote.tone === 'confirmed'
+        ? 'rounded-md bg-[#BBF7D0] px-1 py-0.5 text-[#14532D] font-semibold'
+        : 'rounded-md bg-[#FDE68A] px-1 py-0.5 text-[#78350F] font-semibold';
+    return (
+      <>
+        {before}
+        <mark className={markClass}>{match}</mark>
+        {after}
+      </>
+    );
+  }
+
   const activeVersion =
     view.versions.find((v) => v.version === selectedVersionNum) ||
     view.versions[view.versions.length - 1] ||
     null;
 
   async function refreshProject() {
-    const res = await fetch(`/api/projects/${view.project.id}`);
+    const res = await fetch(`/api/projects/${view.project.id}`, {
+      cache: 'no-store',
+    });
     const data = await res.json();
     if (res.ok && data.access === 'developer') {
       const next = data.data as DeveloperProjectView;
@@ -97,11 +128,27 @@ export function RequirementsStudio({ initialView }: { initialView: DeveloperProj
     try {
       const res = await fetch(`/api/projects/${view.project.id}/analyze`, {
         method: 'POST',
+        cache: 'no-store',
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Analysis failed');
+
+      // Immediately update UI with the returned version (zero lag)
+      if (data.version) {
+        setView((prev) => ({
+          ...prev,
+          versions: prev.versions.some((v) => v.id === data.version.id)
+            ? prev.versions
+            : [...prev.versions, data.version],
+        }));
+        setSelectedVersionNum(data.version.version);
+      }
+
       await refreshProject();
-      setNotice(`Analysis v${data.version.version} saved with verified quote checks.`);
+      const diffCount = data.version?.changes?.length ?? 0;
+      setNotice(
+        `Analysis updated to v${data.version.version} — ${data.version.confirmed.length} confirmed, ${data.version.unclear.length} unclear (${diffCount} change note${diffCount === 1 ? '' : 's'}).`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Analysis failed');
     } finally {
@@ -289,9 +336,23 @@ export function RequirementsStudio({ initialView }: { initialView: DeveloperProj
             </span>
           </Button>
         </div>
-        <p className="mt-4 whitespace-pre-wrap rounded-xl border border-[#ECECF4] bg-[#FAFAFC] p-4 text-sm text-[#111111]">
-          {view.originalRequest?.text}
-        </p>
+        <div className="mt-4 whitespace-pre-wrap rounded-2xl border border-[#ECECF4] bg-[#FAFAFC] p-4 text-sm leading-relaxed text-[#111111]">
+          {renderHighlightedRequest(view.originalRequest?.text || '')}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#666670]">
+          <span>
+            Privacy note: Only request text and client answers are processed for analysis — contact emails are never sent to AI providers.
+          </span>
+          {highlightedQuote && (
+            <button
+              type="button"
+              onClick={() => setHighlightedQuote(null)}
+              className="rounded-full bg-[#EFEAFD] px-2.5 py-0.5 font-semibold text-[#4B3984] hover:bg-[#E4D9FB] cursor-pointer"
+            >
+              Clear highlight ×
+            </button>
+          )}
+        </div>
       </Card>
 
       {/* Analysis Versions & Trust Breakdown */}
@@ -358,6 +419,54 @@ export function RequirementsStudio({ initialView }: { initialView: DeveloperProj
             </div>
           )}
 
+          {/* Custom Requirement Modules Breakdown (F8) */}
+          {activeVersion.modules && activeVersion.modules.length > 0 && (
+            <div className="space-y-3 border-t border-[#EFEFF5] pt-5">
+              <div>
+                <h3 className="font-display text-base font-bold text-[#111111]">
+                  Requirement Modules Breakdown ({activeVersion.modules.length})
+                </h3>
+                <p className="text-xs text-[#666670]">
+                  Organises features into Standard vs Custom modules with unresolved decisions kept visible instead of assumed.
+                </p>
+              </div>
+              <div className="grid gap-3 md:grid-cols-2">
+                {activeVersion.modules.map((mod) => (
+                  <div
+                    key={mod.id}
+                    className="rounded-2xl border border-[#EAEAEF] bg-[#FCFCFE] p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <h4 className="text-sm font-bold text-[#111111]">{mod.name}</h4>
+                      <StatusBadge
+                        tone={mod.type === 'custom' ? 'lavender' : 'neutral'}
+                        label={mod.type === 'custom' ? 'Custom Module' : 'Standard'}
+                      />
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                        Detected sub-features
+                      </p>
+                      <p className="mt-0.5 text-xs text-[#222228]">
+                        {mod.subFeatures.join(' · ')}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-[#9A5B04]">
+                        Unresolved decisions (asked, not assumed)
+                      </p>
+                      <ul className="mt-0.5 list-disc pl-4 text-xs text-[#55555E]">
+                        {mod.unresolvedDecisions.map((d, i) => (
+                          <li key={i}>{d}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Three Columns: Confirmed / Unclear / Missing */}
           <div className="grid gap-5 lg:grid-cols-3">
             {/* Confirmed */}
@@ -390,7 +499,13 @@ export function RequirementsStudio({ initialView }: { initialView: DeveloperProj
                       <p className="mt-1 text-xs font-semibold text-[#111111]">
                         {c.requirement}
                       </p>
-                      <blockquote className="mt-1.5 border-l-2 border-[#A7F3D0] pl-2 font-mono text-[11px] text-[#44444C]">
+                      <blockquote
+                        onClick={() =>
+                          setHighlightedQuote({ text: c.quote, tone: 'confirmed' })
+                        }
+                        title="Click to highlight this quote in the Original Request"
+                        className="mt-1.5 cursor-pointer border-l-2 border-[#A7F3D0] pl-2 font-mono text-[11px] text-[#44444C] transition hover:bg-[#ECFDF5] rounded-r"
+                      >
                         “{c.quote}”
                       </blockquote>
                       <p className="mt-1 text-[11px] text-[#777777]">{c.explanation}</p>
@@ -423,7 +538,13 @@ export function RequirementsStudio({ initialView }: { initialView: DeveloperProj
                           {u.detectedBy}
                         </span>
                       </div>
-                      <blockquote className="mt-1 font-mono text-[11px] text-[#55555E]">
+                      <blockquote
+                        onClick={() =>
+                          setHighlightedQuote({ text: u.quote, tone: 'unclear' })
+                        }
+                        title="Click to highlight this phrase in the Original Request"
+                        className="mt-1 cursor-pointer font-mono text-[11px] text-[#55555E] transition hover:bg-[#FFFBEB] rounded px-1"
+                      >
                         “{u.quote}”
                       </blockquote>
                       <p className="mt-1 text-[11px] text-[#666670]">{u.reason}</p>

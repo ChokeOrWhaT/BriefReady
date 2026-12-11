@@ -6,6 +6,7 @@ import { enforceRateLimit, jsonError, requireUser } from '@/lib/http';
 import {
   ALLOWED_FILE_EXTENSIONS,
   ALLOWED_MIME_TYPES,
+  DocumentCategorySchema,
   MAX_FILE_SIZE_BYTES,
 } from '@/lib/validation';
 
@@ -36,6 +37,9 @@ export async function POST(
     const form = await req.formData();
     const file = form.get('file');
     const sharedWithClient = form.get('sharedWithClient') === 'true';
+    const rawCategory = String(form.get('category') || 'Brief / Specs');
+    const parsedCategory = DocumentCategorySchema.safeParse(rawCategory);
+    const category = parsedCategory.success ? parsedCategory.data : 'Brief / Specs';
 
     if (!(file instanceof File)) {
       throw new BadRequestError('Please select a file to upload.');
@@ -68,6 +72,7 @@ export async function POST(
       sizeBytes: file.size,
       buffer,
       sharedWithClient,
+      category,
     });
 
     return NextResponse.json({ file: resource }, { status: 201 });

@@ -3,6 +3,7 @@ import type {
   ConfirmedRequirement,
   MissingDecision,
   PriorityLevel,
+  RequirementModule,
   UnclearRequirement,
 } from '@/lib/types';
 
@@ -27,6 +28,13 @@ export const VAGUE_TERMS = [
   'seamless',
   'cutting-edge',
   'something like',
+  'a few pages',
+  'couple of pages',
+  'some pages',
+  'some features',
+  'a few features',
+  'several sections',
+  'basic features',
 ] as const;
 
 export const HEDGED_PHRASES = [
@@ -233,4 +241,87 @@ function categorizeSentence(sentence: string): string {
   if (/budget|price|\$|£|€|₹/i.test(sentence)) return 'Budget';
   if (/checkout|cart|payment|login|page|shop|product/i.test(sentence)) return 'Features';
   return 'Scope';
+}
+
+interface ModuleRule {
+  name: string;
+  type: 'standard' | 'custom';
+  pattern: RegExp;
+  subFeaturePattern: RegExp;
+  defaultSubFeatures: string[];
+  unresolvedDecisions: string[];
+}
+
+const MODULE_RULES: ModuleRule[] = [
+  {
+    name: 'Storefront / E-commerce',
+    type: 'standard',
+    pattern: /\b(shop|store|storefront|e-?commerce|sell|products?|catalog|cart|checkout)\b/i,
+    subFeaturePattern: /\b(product\s*listing|products?|cart|checkout|catalog|inventory|shipping|filter|search)\b/gi,
+    defaultSubFeatures: ['Product catalog', 'Shopping cart'],
+    unresolvedDecisions: ['Inventory tracking needed?', 'Shipping / tax rules and regions?'],
+  },
+  {
+    name: 'Online Payments',
+    type: 'standard',
+    pattern: /\b(payments?|stripe|paypal|razorpay|checkout|billing|subscriptions?|invoices?)\b/i,
+    subFeaturePattern: /\b(stripe|paypal|razorpay|payments?|checkout|refunds?|invoices?|subscriptions?)\b/gi,
+    defaultSubFeatures: ['Online payment collection'],
+    unresolvedDecisions: ['Which payment provider (Stripe, Razorpay, PayPal)?', 'Email receipt / refund rules?'],
+  },
+  {
+    name: 'User Accounts & Auth',
+    type: 'standard',
+    pattern: /\b(login|sign\s*in|sign\s*up|accounts?|profiles?|authentication|roles?|admin\s*panel|dashboard)\b/i,
+    subFeaturePattern: /\b(login|profiles?|accounts?|admin|dashboard|roles?|password\s*reset)\b/gi,
+    defaultSubFeatures: ['Sign-up & login', 'User profile'],
+    unresolvedDecisions: ['Customer accounts vs admin-only login?', 'Social login (Google) required?'],
+  },
+  {
+    name: 'Loyalty & Referral Rewards',
+    type: 'custom',
+    pattern: /\b(loyalty|points?|rewards?|referrals?|cashback|coupons?|discounts?)\b/i,
+    subFeaturePattern: /\b(loyalty|points?|rewards?|referrals?|coupons?|discounts?)\b/gi,
+    defaultSubFeatures: ['Earn & redeem points'],
+    unresolvedDecisions: ['How are points earned/converted?', 'Do points expire or get reversed on refunds?'],
+  },
+  {
+    name: 'Booking & Scheduling',
+    type: 'custom',
+    pattern: /\b(booking|appointments?|calendar|schedule|slots?|reservations?)\b/i,
+    subFeaturePattern: /\b(booking|appointments?|calendar|reminders?|cancellations?|slots?)\b/gi,
+    defaultSubFeatures: ['Slot selection & confirmation'],
+    unresolvedDecisions: ['Time-zone & cancellation rules?', 'Automated SMS/email reminders?'],
+  },
+  {
+    name: 'Content & Marketing Website',
+    type: 'standard',
+    pattern: /\b(website|landing\s*page|pages?|blog|portfolio|contact\s*form|about\s*page)\b/i,
+    subFeaturePattern: /\b(home|about|contact|blog|portfolio|gallery|faq|pricing)\b/gi,
+    defaultSubFeatures: ['Responsive marketing pages'],
+    unresolvedDecisions: ['Exact page list & navigation structure?', 'Who provides final copy and images?'],
+  },
+];
+
+export function detectRequirementModules(segments: SourceSegment[]): RequirementModule[] {
+  const combined = segments.map((s) => s.text).join('\n');
+  const modules: RequirementModule[] = [];
+
+  for (const rule of MODULE_RULES) {
+    if (!rule.pattern.test(combined)) continue;
+    const rawMatches = combined.match(rule.subFeaturePattern) || [];
+    const uniqueSubs = Array.from(
+      new Set(rawMatches.map((m) => m.trim().toLowerCase()))
+    ).map((m) => m.charAt(0).toUpperCase() + m.slice(1));
+
+    modules.push({
+      id: crypto.randomUUID(),
+      name: rule.name,
+      type: rule.type,
+      subFeatures: uniqueSubs.length > 0 ? uniqueSubs : rule.defaultSubFeatures,
+      unresolvedDecisions: rule.unresolvedDecisions,
+    });
+  }
+
+  return modules;
 }

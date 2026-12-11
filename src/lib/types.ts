@@ -157,6 +157,24 @@ export interface MissingDecision {
   priority: PriorityLevel;
 }
 
+export type AnswerSource = 'portal' | 'whatsapp' | 'email' | 'phone';
+
+export type DocumentCategory =
+  | 'Brief / Specs'
+  | 'Design'
+  | 'Assets'
+  | 'Contract / Quote'
+  | 'Reference'
+  | 'Deliverables';
+
+export interface RequirementModule {
+  id: string;
+  name: string;
+  type: 'standard' | 'custom';
+  subFeatures: string[];
+  unresolvedDecisions: string[];
+}
+
 export interface AnalysisVersion {
   id: string;
   projectId: string;
@@ -168,6 +186,7 @@ export interface AnalysisVersion {
   unverified: UnverifiedRequirement[];
   unclear: UnclearRequirement[];
   missing: MissingDecision[];
+  modules?: RequirementModule[];
   developerRecommendations: string[];
   changes: string[];
   reviewedBy: string | null;
@@ -185,6 +204,9 @@ export interface Question {
   requirementRef: string | null;
   status: 'draft' | 'published' | 'answered';
   answer: string | null;
+  answerSource?: AnswerSource | null;
+  recordedBy?: string | null;
+  recordedByName?: string | null;
   answeredBy: string | null;
   answeredByName: string | null;
   answeredAt: string | null;
@@ -288,6 +310,7 @@ export interface ResourceFile {
   fileName: string;
   mimeType: string;
   sizeBytes: number;
+  category?: DocumentCategory;
   storagePath: string;
   sharedWithClient: boolean;
   createdAt: string;

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   CheckCircle2,
@@ -22,7 +23,11 @@ import {
   StatusBadge,
   Textarea,
 } from '@/components/ui/primitives';
-import type { DeveloperProjectView, ProjectRole, WorkspaceMember } from '@/lib/types';
+import type {
+  DeveloperProjectView,
+  ProjectRole,
+  WorkspaceMember,
+} from '@/lib/types';
 import { formatDateTime } from '@/lib/utils';
 
 export function CollaborationStudio({
@@ -55,26 +60,47 @@ export function CollaborationStudio({
   const [assignUserId, setAssignUserId] = useState('');
   const [assignRole, setAssignRole] = useState<ProjectRole>('developer');
 
-  async function refresh() {
-    const res = await fetch(`/api/projects/${view.project.id}`);
-    const data = await res.json();
-    if (res.ok && data.access === 'developer') {
-      setView(data.data as DeveloperProjectView);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  async function refresh(silent = false) {
+    try {
+      const res = await fetch(`/api/projects/${view.project.id}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (res.ok && data.access === 'developer') {
+        setView(data.data as DeveloperProjectView);
+      }
+      if (!silent) router.refresh();
+    } catch {
+      // ignore transient network errors during background sync
     }
-    router.refresh();
   }
+
+  // Silent live sync so client messages & answers appear instantly with no reload
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && busy === null) {
+        void refresh(true);
+      }
+    }, 3000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.project.id, busy]);
 
   async function sendMessage(e: React.FormEvent) {
     e.preventDefault();
-    if (!msgBody.trim()) return;
+    const trimmed = msgBody.trim();
+    if (!trimmed) return;
     setBusy('msg');
     setError('');
     try {
       const res = await fetch(`/api/projects/${view.project.id}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        cache: 'no-store',
         body: JSON.stringify({
-          body: msgBody,
+          body: trimmed,
           questionId: linkedQuestionId || null,
           requirementRef: requirementRef || null,
           isInternalNote,
@@ -82,10 +108,23 @@ export function CollaborationStudio({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to send message');
+
+      // Show message INSTANTLY without waiting for a reload/refetch
+      if (data.message) {
+        setView((prev) => ({
+          ...prev,
+          messages: prev.messages.some((m) => m.id === data.message.id)
+            ? prev.messages
+            : [...prev.messages, data.message],
+        }));
+        setTimeout(() => {
+          messagesEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }, 40);
+      }
+
       setMsgBody('');
       setRequirementRef('');
       setLinkedQuestionId('');
-      await refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Message failed');
     } finally {
@@ -116,14 +155,26 @@ export function CollaborationStudio({
   async function reanalyzeWithAnswers() {
     setBusy('analyze');
     setError('');
+    setNotice('');
     try {
       const res = await fetch(`/api/projects/${view.project.id}/analyze`, {
         method: 'POST',
+        cache: 'no-store',
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Re-analysis failed');
-      await refresh();
-      setNotice(`Re-analysis v${data.version.version} generated from latest client answers.`);
+      if (data.version) {
+        setView((prev) => ({
+          ...prev,
+          versions: prev.versions.some((v) => v.id === data.version.id)
+            ? prev.versions
+            : [...prev.versions, data.version],
+        }));
+      }
+      await refresh(true);
+      setNotice(
+        `Analysis v${data.version.version} generated — ${data.version.confirmed.length} confirmed, ${data.version.unclear.length} unclear.`
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Re-analysis failed');
     } finally {
@@ -210,9 +261,19 @@ export function CollaborationStudio({
       <div className="space-y-6 lg:col-span-7">
         {error && <ErrorBanner message={error} />}
         {notice && (
-          <div className="flex items-center gap-2 rounded-xl border border-[#D4C4FA] bg-[#F6F1FE] px-4 py-3 text-xs font-medium text-[#3C2B73]">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{notice}</span>
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#D4C4FA] bg-[#F6F1FE] px-4 py-3 text-xs font-medium text-[#3C2B73]">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{notice}</span>
+            </span>
+            {notice.includes('Analysis v') && (
+              <Link
+                href={`/dashboard/projects/${view.project.id}/requirements`}
+                className="font-bold underline"
+              >
+                View updated analysis →
+              </Link>
+            )}
           </div>
         )}
 
@@ -262,9 +323,14 @@ export function CollaborationStudio({
                 <p className="mt-1.5 text-sm font-semibold text-[#111111]">{q.text}</p>
                 {q.answer && (
                   <div className="mt-2 rounded-lg border border-[#D4F4E1] bg-white p-2.5 text-xs">
-                    <p className="font-semibold text-[#15803D]">
-                      {q.answeredByName || 'Client'} · {formatDateTime(q.answeredAt)}
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-semibold text-[#15803D]">
+                        {q.answeredByName || 'Client'} · {formatDateTime(q.answeredAt)}
+                      </p>
+                      <span className="rounded-full bg-[#ECFDF5] border border-[#BBF7D0] px-2 py-0.5 text-[10px] font-semibold text-[#15803D]">
+                        Client Portal
+                      </span>
+                    </div>
                     <p className="mt-0.5 text-sm text-[#111111]">{q.answer}</p>
                   </div>
                 )}
@@ -318,14 +384,21 @@ export function CollaborationStudio({
                 </div>
               ))
             )}
+            <div ref={messagesEndRef} />
           </div>
 
           <form onSubmit={sendMessage} className="space-y-3 border-t border-[#EFEFF5] pt-4">
             <Textarea
-              rows={3}
+              rows={2}
               value={msgBody}
               onChange={(e) => setMsgBody(e.target.value)}
-              placeholder="Write a clarification message or internal note…"
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void sendMessage(e as unknown as React.FormEvent);
+                }
+              }}
+              placeholder="Write a message (Enter to send, Shift+Enter for new line)…"
             />
             <div className="grid gap-2.5 sm:grid-cols-2">
               <Select

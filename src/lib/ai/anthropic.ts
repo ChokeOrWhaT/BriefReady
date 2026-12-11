@@ -53,61 +53,76 @@ export class AnthropicAIProvider implements AIProvider {
     }
 
     const model = getAnthropicModel();
-    try {
-      const response = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST',
-        headers: {
-          'content-type': 'application/json',
-          'x-api-key': process.env.ANTHROPIC_API_KEY as string,
-          'anthropic-version': '2023-06-01',
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: 1800,
-          messages: [{ role: 'user', content: buildPrompt(input) }],
-        }),
-      });
+    const prompt = buildPrompt(input);
 
-      if (!response.ok) {
-        return {
-          result: null,
-          mode: `Local rule-based scanner (Claude API returned ${response.status})`,
-          provider: 'local_scanner' as const,
+    // Per Round 1 Plan safeguard: one automatic retry if AI returns invalid JSON/schema
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'x-api-key': process.env.ANTHROPIC_API_KEY as string,
+            'anthropic-version': '2023-06-01',
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 1800,
+            messages: [{ role: 'user', content: prompt }],
+          }),
+        });
+
+        if (!response.ok) {
+          return {
+            result: null,
+            mode: `Local rule-based scanner (Claude API returned ${response.status})`,
+            provider: 'local_scanner' as const,
+          };
+        }
+
+        const payload = (await response.json()) as {
+          content?: Array<{ type: string; text?: string }>;
         };
+        const rawText = (payload.content || [])
+          .filter((block) => block.type === 'text' && block.text)
+          .map((block) => block.text)
+          .join('')
+          .replace(/```json|```/gi, '')
+          .trim();
+
+        const parsedJson = JSON.parse(rawText);
+        const validated = AIAnalysisResponseSchema.safeParse(parsedJson);
+        if (validated.success) {
+          return {
+            result: validated.data,
+            mode: `Claude (${model}) + verified quote check`,
+            provider: 'anthropic' as const,
+          };
+        }
+
+        if (attempt === 2) {
+          return {
+            result: null,
+            mode: 'Local rule-based scanner (AI output failed schema validation after retry)',
+            provider: 'local_scanner' as const,
+          };
+        }
+      } catch {
+        if (attempt === 2) {
+          return {
+            result: null,
+            mode: 'Local rule-based scanner (AI request unavailable)',
+            provider: 'local_scanner' as const,
+          };
+        }
       }
-
-      const payload = (await response.json()) as {
-        content?: Array<{ type: string; text?: string }>;
-      };
-      const rawText = (payload.content || [])
-        .filter((block) => block.type === 'text' && block.text)
-        .map((block) => block.text)
-        .join('')
-        .replace(/```json|```/gi, '')
-        .trim();
-
-      const parsedJson = JSON.parse(rawText);
-      const validated = AIAnalysisResponseSchema.safeParse(parsedJson);
-      if (!validated.success) {
-        return {
-          result: null,
-          mode: 'Local rule-based scanner (AI output failed schema validation)',
-          provider: 'local_scanner' as const,
-        };
-      }
-
-      return {
-        result: validated.data,
-        mode: `Claude (${model}) + verified quote check`,
-        provider: 'anthropic' as const,
-      };
-    } catch {
-      return {
-        result: null,
-        mode: 'Local rule-based scanner (AI request unavailable)',
-        provider: 'local_scanner' as const,
-      };
     }
+
+    return {
+      result: null,
+      mode: 'Local rule-based scanner (AI request unavailable)',
+      provider: 'local_scanner' as const,
+    };
   }
 }
 

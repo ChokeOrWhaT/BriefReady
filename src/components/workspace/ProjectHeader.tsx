@@ -12,12 +12,33 @@ export function ProjectHeader({ view }: { view: DeveloperProjectView }) {
   const pathname = usePathname();
   const base = `/dashboard/projects/${view.project.id}`;
 
-  const tabs = [
+  const openDraftQuestions = view.questions.filter((q) => q.status === 'draft').length;
+  const tabs: Array<{
+    label: string;
+    href: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
+  }> = [
     { label: 'Overview', href: base, icon: LayoutGrid },
     { label: 'Requirements & Brief', href: `${base}/requirements`, icon: FileText },
-    { label: 'Collaboration & Q&A', href: `${base}/collaboration`, icon: MessageSquare },
-    { label: 'Tasks & Progress', href: `${base}/tasks`, icon: CheckSquare },
-    { label: 'Files', href: `${base}/files`, icon: FolderOpen },
+    {
+      label: 'Collaboration & Q&A',
+      href: `${base}/collaboration`,
+      icon: MessageSquare,
+      badge: view.openQuestions + openDraftQuestions > 0 ? view.openQuestions + openDraftQuestions : undefined,
+    },
+    {
+      label: 'Tasks & Progress',
+      href: `${base}/tasks`,
+      icon: CheckSquare,
+      badge: view.totalTasks > 0 ? view.totalTasks : undefined,
+    },
+    {
+      label: 'Files',
+      href: `${base}/files`,
+      icon: FolderOpen,
+      badge: view.files.length > 0 ? view.files.length : undefined,
+    },
   ];
 
   const tone =
@@ -55,15 +76,26 @@ export function ProjectHeader({ view }: { view: DeveloperProjectView }) {
             </p>
           </div>
 
-          <div className="studio-card rounded-xl px-4 py-2.5 text-right">
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-[#777777]">
-              Task Progress
-            </p>
-            <p className="font-mono text-lg font-bold text-[#111111]">
-              {view.progress}%{' '}
-              <span className="text-xs font-normal text-[#777777]">
-                ({view.completedTasks}/{view.totalTasks})
-              </span>
+          <div className="studio-card min-w-[168px] rounded-2xl px-4 py-3 text-right">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#777777]">
+                Progress
+              </p>
+              <p className="font-mono text-sm font-bold text-[#111111]">
+                {view.progress}%
+              </p>
+            </div>
+            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-[#EFEAFD]">
+              <div
+                className="h-full rounded-full transition-all duration-300"
+                style={{
+                  width: `${view.progress}%`,
+                  background: 'linear-gradient(90deg, #A99AF7, #DDA8F5)',
+                }}
+              />
+            </div>
+            <p className="mt-1 text-[10.5px] text-[#777777]">
+              {view.completedTasks}/{view.totalTasks} tasks complete
             </p>
           </div>
         </div>
@@ -90,6 +122,18 @@ export function ProjectHeader({ view }: { view: DeveloperProjectView }) {
             >
               <Icon className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{tab.label}</span>
+              {tab.badge !== undefined && (
+                <span
+                  className={cn(
+                    'rounded-full px-1.5 py-0.5 text-[10px] font-bold leading-none',
+                    active
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[#F1F0F6] text-[#55555E]'
+                  )}
+                >
+                  {tab.badge}
+                </span>
+              )}
             </Link>
           );
         })}

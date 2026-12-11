@@ -152,6 +152,17 @@ export const PublishQuestionsSchema = z.object({
   questionIds: z.array(z.string().trim().min(1)).optional(),
 });
 
+export const AnswerSourceSchema = z.enum(['portal', 'whatsapp', 'email', 'phone']);
+
+export const DocumentCategorySchema = z.enum([
+  'Brief / Specs',
+  'Design',
+  'Assets',
+  'Contract / Quote',
+  'Reference',
+  'Deliverables',
+]);
+
 export const SubmitAnswerSchema = z.object({
   questionId: z.string().trim().min(1, 'Question ID is required'),
   answer: z
@@ -159,6 +170,7 @@ export const SubmitAnswerSchema = z.object({
     .trim()
     .min(1, 'Answer is required')
     .max(MAX_ANSWER_LENGTH, `Answer must be under ${MAX_ANSWER_LENGTH} characters`),
+  source: AnswerSourceSchema.optional(),
 });
 
 export const CreateMessageSchema = z.object({

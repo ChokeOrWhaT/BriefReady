@@ -134,7 +134,7 @@ export function Input({
   return (
     <input
       className={cn(
-        'w-full rounded-xl border border-[#DFDFE8] bg-white px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#9898A3] transition-colors focus:border-[#A99AF7] focus:outline-none',
+        'w-full rounded-xl border border-transparent bg-[#F4F3F8] px-4 py-2.5 text-sm text-[#111111] placeholder:text-[#8E8E9B] transition-all duration-150 hover:bg-[#EFEFF6] focus:border-[#9B87F5] focus:bg-white focus:shadow-[0_0_0_3px_rgba(155,135,245,0.16)] focus:outline-none',
         className
       )}
       {...props}
@@ -149,7 +149,7 @@ export function Textarea({
   return (
     <textarea
       className={cn(
-        'w-full rounded-xl border border-[#DFDFE8] bg-white px-3.5 py-2.5 text-sm text-[#111111] placeholder:text-[#9898A3] transition-colors focus:border-[#A99AF7] focus:outline-none',
+        'w-full rounded-2xl border border-transparent bg-[#F4F3F8] px-4 py-3 text-sm leading-relaxed text-[#111111] placeholder:text-[#8E8E9B] transition-all duration-150 hover:bg-[#EFEFF6] focus:border-[#9B87F5] focus:bg-white focus:shadow-[0_0_0_3px_rgba(155,135,245,0.16)] focus:outline-none resize-y',
         className
       )}
       {...props}
@@ -165,7 +165,7 @@ export function Select({
   return (
     <select
       className={cn(
-        'w-full rounded-xl border border-[#DFDFE8] bg-white px-3 py-2.5 text-sm text-[#111111] transition-colors focus:border-[#A99AF7] focus:outline-none',
+        'w-full rounded-xl border border-transparent bg-[#F4F3F8] px-3.5 py-2.5 text-sm font-medium text-[#111111] transition-all duration-150 hover:bg-[#EFEFF6] focus:border-[#9B87F5] focus:bg-white focus:shadow-[0_0_0_3px_rgba(155,135,245,0.16)] focus:outline-none cursor-pointer',
         className
       )}
       {...props}

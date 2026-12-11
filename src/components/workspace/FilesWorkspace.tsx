@@ -1,28 +1,55 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Eye, EyeOff, FileText, Trash2, Upload } from 'lucide-react';
-import { Button, Card, ErrorBanner, StatusBadge } from '@/components/ui/primitives';
-import type { DeveloperProjectView } from '@/lib/types';
+import { Button, Card, ErrorBanner, Select, StatusBadge } from '@/components/ui/primitives';
+import type { DeveloperProjectView, DocumentCategory } from '@/lib/types';
 import { formatBytes, formatDateTime } from '@/lib/utils';
+
+const DOCUMENT_CATEGORIES: DocumentCategory[] = [
+  'Brief / Specs',
+  'Design',
+  'Assets',
+  'Contract / Quote',
+  'Reference',
+  'Deliverables',
+];
 
 export function FilesWorkspace({ initialView }: { initialView: DeveloperProjectView }) {
   const router = useRouter();
   const [view, setView] = useState(initialView);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [category, setCategory] = useState<DocumentCategory>('Brief / Specs');
   const [sharedWithClient, setSharedWithClient] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  async function refresh() {
-    const res = await fetch(`/api/projects/${view.project.id}`);
-    const data = await res.json();
-    if (res.ok && data.access === 'developer') {
-      setView(data.data as DeveloperProjectView);
+  async function refresh(silent = false) {
+    try {
+      const res = await fetch(`/api/projects/${view.project.id}`, {
+        cache: 'no-store',
+      });
+      const data = await res.json();
+      if (res.ok && data.access === 'developer') {
+        setView(data.data as DeveloperProjectView);
+      }
+      if (!silent) router.refresh();
+    } catch {
+      // ignore transient network errors
     }
-    router.refresh();
   }
+
+  // Silent live sync so client-uploaded logos & files appear automatically on developer dashboard
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      if (document.visibilityState === 'visible' && !busy) {
+        void refresh(true);
+      }
+    }, 3000);
+    return () => window.clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [view.project.id, busy]);
 
   async function handleUpload(e: React.FormEvent) {
     e.preventDefault();
@@ -33,6 +60,7 @@ export function FilesWorkspace({ initialView }: { initialView: DeveloperProjectV
       const fd = new FormData();
       fd.append('file', selectedFile);
       fd.append('sharedWithClient', String(sharedWithClient));
+      fd.append('category', category);
       const res = await fetch(`/api/projects/${view.project.id}/files`, {
         method: 'POST',
         body: fd,
@@ -97,6 +125,23 @@ export function FilesWorkspace({ initialView }: { initialView: DeveloperProjectV
             className="block w-full text-xs text-[#55555E] file:mr-3 file:rounded-lg file:border file:border-[#DFDFE8] file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-[#111111]"
           />
 
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-[#33333A]">
+              Category
+            </label>
+            <Select
+              aria-label="Document category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value as DocumentCategory)}
+            >
+              {DOCUMENT_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </Select>
+          </div>
+
           <label className="inline-flex items-center gap-2 text-xs font-medium text-[#33333A] cursor-pointer">
             <input
               type="checkbox"
@@ -135,6 +180,10 @@ export function FilesWorkspace({ initialView }: { initialView: DeveloperProjectV
                     <span className="truncate text-sm font-semibold text-[#111111]">
                       {f.fileName}
                     </span>
+                    <StatusBadge
+                      tone="lavender"
+                      label={f.category || 'Brief / Specs'}
+                    />
                     <StatusBadge
                       tone={f.sharedWithClient ? 'confirmed' : 'neutral'}
                       label={f.sharedWithClient ? 'Shared with Client' : 'Internal Only'}

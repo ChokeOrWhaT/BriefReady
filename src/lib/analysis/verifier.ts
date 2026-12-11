@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 import {
+  detectRequirementModules,
   findVagueTerms,
   isHedgedText,
   localScanSources,
@@ -12,6 +13,7 @@ import type {
   MissingDecision,
   PriorityLevel,
   ProjectBriefContent,
+  RequirementModule,
   UnclearRequirement,
   UnverifiedRequirement,
 } from '@/lib/types';
@@ -26,6 +28,7 @@ export interface VerifiedAnalysisPayload {
   unverified: UnverifiedRequirement[];
   unclear: UnclearRequirement[];
   missing: MissingDecision[];
+  modules: RequirementModule[];
   developerRecommendations: string[];
   suggestedQuestions: Array<{
     text: string;
@@ -189,6 +192,7 @@ export function verifyAndMergeAnalysis({
   }
 
   const suggestedQuestions = buildPrioritizedQuestions(missing, unclear);
+  const modules = detectRequirementModules(segments);
 
   return {
     mode,
@@ -197,6 +201,7 @@ export function verifyAndMergeAnalysis({
     unverified,
     unclear,
     missing,
+    modules,
     developerRecommendations,
     suggestedQuestions,
   };
