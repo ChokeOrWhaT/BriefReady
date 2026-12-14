@@ -63,7 +63,9 @@ export function verifySessionToken(token: string | undefined): string | null {
 
 export async function setSandboxSessionCookie(userId: string) {
   const store = await cookies();
-  const isHttps = (process.env.NEXT_PUBLIC_APP_URL || '').startsWith('https://');
+  const isHttps =
+    Boolean(process.env.VERCEL) ||
+    (process.env.NEXT_PUBLIC_APP_URL || '').startsWith('https://');
   store.set(COOKIE_NAME, signSessionToken(userId), {
     httpOnly: true,
     sameSite: 'lax',

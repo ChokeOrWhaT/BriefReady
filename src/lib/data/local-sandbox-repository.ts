@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { getAIProvider } from '@/lib/ai/anthropic';
 import { SAMPLE_CLIENT_REQUEST, type SourceSegment } from '@/lib/analysis/scanner';
@@ -115,9 +116,13 @@ interface SandboxStore {
 }
 
 function getStorePath(): string {
-  return process.env.SANDBOX_DATA_FILE?.trim()
-    ? path.resolve(process.env.SANDBOX_DATA_FILE.trim())
-    : path.join(process.cwd(), 'data', 'briefready-store.json');
+  if (process.env.SANDBOX_DATA_FILE?.trim()) {
+    return path.resolve(process.env.SANDBOX_DATA_FILE.trim());
+  }
+  if (process.env.VERCEL) {
+    return path.join(os.tmpdir(), 'briefready-data', 'briefready-store.json');
+  }
+  return path.join(process.cwd(), 'data', 'briefready-store.json');
 }
 
 function getFilesDir(): string {
